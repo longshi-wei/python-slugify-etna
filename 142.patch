@@ -1,0 +1,99 @@
+diff --git a/test.py b/test.py
+index fcec4b6..7025bbc 100644
+--- a/test.py
++++ b/test.py
+@@ -574,8 +574,10 @@ class TestCommandParams(unittest.TestCase):
+         'save_order': False,
+         'separator': '-',
+         'stopwords': None,
++        'regex_pattern': None,
+         'lowercase': True,
+-        'replacements': None
++        'replacements': None,
++        'allow_unicode': False
+     }
+ 
+     def get_params_from_cli(self, *argv):
+@@ -652,6 +654,82 @@ class TestCommandParams(unittest.TestCase):
+         self.assertEqual(params['text'], text)
+         self.assertEqual(params['stopwords'], ['the', 'in', 'a', 'hurry'])
+ 
++    def test_regex_pattern_default(self):
++        params = self.get_params_from_cli()
++        expected = self.make_params(regex_pattern=None)
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern(self):
++        params = self.get_params_from_cli('--regex-pattern', r'[^a-zA-Z0-9]+')
++        expected = self.make_params(regex_pattern=r'[^a-zA-Z0-9]+')
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_with_text(self):
++        params = self.get_params_from_cli('--regex-pattern', r'[^a-z]', 'Hello World')
++        expected = self.make_params(regex_pattern=r'[^a-z]', text='Hello World')
++        self.assertParamsMatch(expected, params)
++
++    def test_allow_unicode_default(self):
++        params = self.get_params_from_cli()
++        expected = self.make_params(allow_unicode=False)
++        self.assertParamsMatch(expected, params)
++
++    def test_allow_unicode(self):
++        params = self.get_params_from_cli('--allow-unicode')
++        expected = self.make_params(allow_unicode=True)
++        self.assertParamsMatch(expected, params)
++
++    def test_allow_unicode_with_text(self):
++        params = self.get_params_from_cli('--allow-unicode', 'Café 你好')
++        expected = self.make_params(allow_unicode=True, text='Café 你好')
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_with_allow_unicode(self):
++        params = self.get_params_from_cli('--regex-pattern', r'[^a-zA-Z]', '--allow-unicode')
++        expected = self.make_params(regex_pattern=r'[^a-zA-Z]', allow_unicode=True)
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_with_separator(self):
++        params = self.get_params_from_cli('--regex-pattern', r'[\W_]+', '--separator', '_')
++        expected = self.make_params(regex_pattern=r'[\W_]+', separator='_')
++        self.assertParamsMatch(expected, params)
++
++    def test_allow_unicode_with_separator(self):
++        params = self.get_params_from_cli('--allow-unicode', '--separator', '.')
++        expected = self.make_params(allow_unicode=True, separator='.')
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_allow_unicode_separator_combined(self):
++        params = self.get_params_from_cli(
++            '--regex-pattern', r'[^a-zA-Z0-9\u4e00-\u9fff]+',
++            '--allow-unicode',
++            '--separator', '_',
++            'Café 北京 2024'
++        )
++        expected = self.make_params(
++            regex_pattern=r'[^a-zA-Z0-9\u4e00-\u9fff]+',
++            allow_unicode=True,
++            separator='_',
++            text='Café 北京 2024'
++        )
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_allow_unicode_separator_with_stdin(self):
++        with loaded_stdin("Stdin input with unicode 中文"):
++            params = self.get_params_from_cli(
++                '--regex-pattern', r'[\W_]+',
++                '--allow-unicode',
++                '--separator', '~',
++                '--stdin'
++            )
++        expected = self.make_params(
++            regex_pattern=r'[\W_]+',
++            allow_unicode=True,
++            separator='~',
++            text='Stdin input with unicode 中文'
++        )
++        self.assertParamsMatch(expected, params)
++
+ 
+ if __name__ == '__main__':  # pragma: nocover
+     unittest.main()
