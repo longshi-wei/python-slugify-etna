@@ -1,0 +1,193 @@
+diff --git a/test.py b/test.py
+index fcec4b6..4217bb8 100644
+--- a/test.py
++++ b/test.py
+@@ -3,7 +3,9 @@ import io
+ import sys
+ import unittest
+ from contextlib import contextmanager
++from unittest.mock import patch
+ 
++import slugify.__main__ as slugify_cli
+ from slugify import PRE_TRANSLATIONS
+ from slugify import slugify
+ from slugify import smart_truncate
+@@ -566,6 +568,7 @@ def loaded_stdin(contents):
+ 
+ class TestCommandParams(unittest.TestCase):
+     DEFAULTS = {
++        'text': '',
+         'entities': True,
+         'decimal': True,
+         'hexadecimal': True,
+@@ -574,8 +577,10 @@ class TestCommandParams(unittest.TestCase):
+         'save_order': False,
+         'separator': '-',
+         'stopwords': None,
++        'regex_pattern': None,
+         'lowercase': True,
+-        'replacements': None
++        'replacements': None,
++        'allow_unicode': False
+     }
+ 
+     def get_params_from_cli(self, *argv):
+@@ -612,6 +617,158 @@ class TestCommandParams(unittest.TestCase):
+         expected = self.make_params(stopwords=['abba', 'beatles'], max_length=98, separator='+')
+         self.assertParamsMatch(expected, params)
+ 
++    def test_regex_pattern_allow_unicode_and_separator(self):
++        params = self.get_params_from_cli(
++            '--regex-pattern', r'[^-a-z0-9_]+', '--allow-unicode', '--separator', '_'
++        )
++        expected = self.make_params(regex_pattern=r'[^-a-z0-9_]+', allow_unicode=True, separator='_')
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_only(self):
++        params = self.get_params_from_cli(
++            '--regex-pattern', r'[^-a-z0-9_]+'
++        )
++        expected = self.make_params(regex_pattern=r'[^-a-z0-9_]+')
++        self.assertParamsMatch(expected, params)
++
++    def test_allow_unicode_only(self):
++        params = self.get_params_from_cli(
++            '--allow-unicode'
++        )
++        expected = self.make_params(allow_unicode=True)
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_and_allow_unicode(self):
++        params = self.get_params_from_cli(
++            '--regex-pattern', r'[^-a-z0-9_]+', '--allow-unicode'
++        )
++        expected = self.make_params(regex_pattern=r'[^-a-z0-9_]+', allow_unicode=True)
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_and_separator(self):
++        params = self.get_params_from_cli(
++            '--regex-pattern', r'[^-a-z0-9_]+', '--separator', '_'
++        )
++        expected = self.make_params(regex_pattern=r'[^-a-z0-9_]+', separator='_')
++        self.assertParamsMatch(expected, params)
++
++    def test_allow_unicode_and_separator(self):
++        params = self.get_params_from_cli(
++            '--allow-unicode', '--separator', '_'
++        )
++        expected = self.make_params(allow_unicode=True, separator='_')
++        self.assertParamsMatch(expected, params)
++
++    def test_regex_pattern_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--regex-pattern=[^-a-z0-9_]+',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', regex_pattern='[^-a-z0-9_]+')
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
++    def test_allow_unicode_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--allow-unicode',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', allow_unicode=True)
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
++    def test_separator_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--separator', '_',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', separator='_')
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
++    def test_regex_pattern_and_allow_unicode_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--regex-pattern=[^-a-z0-9_]+',
++            '--allow-unicode',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', regex_pattern='[^-a-z0-9_]+', allow_unicode=True)
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
++    def test_regex_pattern_and_separator_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--regex-pattern=[^-a-z0-9_]+',
++            '--separator', '_',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', regex_pattern='[^-a-z0-9_]+', separator='_')
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
++    def test_allow_unicode_and_separator_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--allow-unicode',
++            '--separator', '_',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', allow_unicode=True, separator='_')
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
++    def test_regex_pattern_allow_unicode_and_separator_forwarded_to_slugify(self):
++        argv = [
++            'slugify',
++            '--regex-pattern=[^-a-z0-9_]+',
++            '--allow-unicode',
++            '--separator', '_',
++            '影師嗎'
++        ]
++        expected = self.make_params(text='影師嗎', regex_pattern='[^-a-z0-9_]+', allow_unicode=True, separator='_')
++
++        with patch('slugify.__main__.slugify', return_value='slugged-text') as mocked_slugify, \
++                patch('builtins.print') as mocked_print:
++            slugify_cli.main(argv)
++
++        mocked_slugify.assert_called_once_with(**expected)
++        mocked_print.assert_called_once_with('slugged-text')
++
+     def test_replacements_right(self):
+         params = self.get_params_from_cli('--replacements', 'A->B', 'C->D')
+         expected = self.make_params(replacements=[['A', 'B'], ['C', 'D']])
